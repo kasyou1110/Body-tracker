@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Body Tracker</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Body Tracker">
+<meta name="theme-color" content="#0e0e0e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+    background: #0e0e0e;
+    color: #f0f0f0;
+    min-height: 100vh;
+    padding: 28px 16px 60px;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 24px;
+  }
+
+  /* --- tabs --- */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 24px;
+  }
+  .tab {
+    flex: 1;
+    padding: 8px 0;
+    background: #141414;
+    border: 1px solid #1e1e1e;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #aaa;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+  .tab.active {
+    background: #f0f0f0;
+    border-color: #f0f0f0;
+    color: #0e0e0e;
+  }
+
+  /* --- panels --- */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* --- input form --- */
+  .form-block {
+    background: #141414;
+    border: 1px solid #1e1e1e;
+    border-radius: 14px;
+    padding: 20px 16px;
+    margin-bottom: 12px;
+  }
+
+  .form-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #aaa;
+    margin-bottom: 16px;
+  }
+
+  .date-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .date-label { font-size: 13px; color: #f0f0f0; }
+
+  input[type="date"] {
+    background: #1e1e1e;
+    border: 1px solid #2a2a2a;
+    border-radius: 8px;
+    color: #f0f0f0;
+    font-size: 13px;
+    padding: 7px 10px;
+    outline: none;
+    flex: 1;
+  }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .metric-input {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .metric-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #aaa;
+  }
+
+  .metric-unit {
+    display: flex;
+    align-items: center;
+    background: #1e1e1e;
+    border: 1px solid #2a2a2a;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .metric-unit input {
+    background: transparent;
+    border: none;
+    color: #f0f0f0;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 9px 10px;
+    outline: none;
+    flex: 1;
+    width: 0;
+  }
+
+  .metric-unit span {
+    font-size: 11px;
+    color: #999;
+    padding-right: 10px;
+  }
+
+  .save-btn {
+    width: 100%;
+    margin-top: 16px;
+    padding: 13px;
+    background: #f0f0f0;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0e0e0e;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .save-btn:active { opacity: 0.7; }
+
+  /* --- history --- */
+  .history-row {
+    display: flex;
+    align-items: center;
+    padding: 13px 0;
+    border-bottom: 1px solid #1a1a1a;
+    gap: 10px;
+  }
+  .history-row:last-child { border-bottom: none; }
+
+  .history-date {
+    font-size: 12px;
+    color: #bbb;
+    min-width: 52px;
+  }
+
+  .history-vals {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .hval {
+    font-size: 11px;
+    background: #1a1a1a;
+    border-radius: 6px;
+    padding: 3px 7px;
+    color: #f0f0f0;
+  }
+  .hval strong { color: #d0d0d0; font-weight: 600; }
+
+  .del-btn {
+    background: none;
+    border: none;
+    color: #888;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 4px 6px;
+    line-height: 1;
+  }
+  .del-btn:active { color: #f0f0f0; }
+
+  /* --- chart area --- */
+  .chart-select {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .csel {
+    padding: 6px 12px;
+    background: #141414;
+    border: 1px solid #1e1e1e;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #aaa;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .csel.active {
+    background: #f0f0f0;
+    border-color: #f0f0f0;
+    color: #0e0e0e;
+  }
+
+  .chart-wrap {
+    background: #141414;
+    border: 1px solid #1e1e1e;
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+
+  .chart-wrap canvas { max-height: 220px; }
+
+  .no-data {
+    text-align: center;
+    color: #888;
+    font-size: 13px;
+    padding: 40px 0;
+  }
+
+  /* --- target lines info --- */
+  .targets {
+    background: #141414;
+    border: 1px solid #1e1e1e;
+    border-radius: 14px;
+    padding: 16px;
+  }
+
+  .target-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #aaa;
+    margin-bottom: 12px;
+  }
+
+  .target-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid #1a1a1a;
+    font-size: 13px;
+  }
+  .target-row:last-child { border-bottom: none; }
+  .target-name { color: #f0f0f0; }
+  .target-val { color: #f0f0f0; font-weight: 600; }
+  .target-now { color: #aaa; font-size: 11px; }
+
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #f0f0f0;
+    color: #0e0e0e;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 20px;
+    border-radius: 20px;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<h1>Body Tracker</h1>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('record')">記録</div>
+  <div class="tab" onclick="switchTab('graph')">グラフ</div>
+  <div class="tab" onclick="switchTab('history')">履歴</div>
+</div>
+
+<!-- 記録パネル -->
+<div class="panel active" id="panel-record">
+  <div class="form-block">
+    <div class="form-title">今日の計測</div>
+    <div class="date-row">
+      <span class="date-label">日付</span>
+      <input type="date" id="input-date">
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-input">
+        <div class="metric-label">体重</div>
+        <div class="metric-unit">
+          <input type="number" id="i-weight" placeholder="89.4" step="0.1">
+          <span>kg</span>
+        </div>
+      </div>
+      <div class="metric-input">
+        <div class="metric-label">体脂肪率</div>
+        <div class="metric-unit">
+          <input type="number" id="i-fat" placeholder="27.8" step="0.1">
+          <span>%</span>
+        </div>
+      </div>
+      <div class="metric-input">
+        <div class="metric-label">内臓脂肪</div>
+        <div class="metric-unit">
+          <input type="number" id="i-visceral" placeholder="13" step="1">
+          <span>Lv</span>
+        </div>
+      </div>
+      <div class="metric-input">
+        <div class="metric-label">筋肉量</div>
+        <div class="metric-unit">
+          <input type="number" id="i-muscle" placeholder="32.4" step="0.1">
+          <span>%</span>
+        </div>
+      </div>
+      <div class="metric-input">
+        <div class="metric-label">BMI</div>
+        <div class="metric-unit">
+          <input type="number" id="i-bmi" placeholder="30.9" step="0.1">
+          <span></span>
+        </div>
+      </div>
+    </div>
+    <button class="save-btn" onclick="saveRecord()">保存</button>
+  </div>
+</div>
+
+<!-- グラフパネル -->
+<div class="panel" id="panel-graph">
+  <div class="chart-select">
+    <div class="csel active" onclick="selectMetric('weight', this)">体重</div>
+    <div class="csel" onclick="selectMetric('fat', this)">体脂肪率</div>
+    <div class="csel" onclick="selectMetric('visceral', this)">内臓脂肪</div>
+    <div class="csel" onclick="selectMetric('muscle', this)">筋肉量</div>
+    <div class="csel" onclick="selectMetric('bmi', this)">BMI</div>
+  </div>
+  <div class="chart-wrap">
+    <canvas id="main-chart"></canvas>
+    <div class="no-data" id="no-data" style="display:none">まだデータがありません</div>
+  </div>
+  <div class="targets">
+    <div class="target-title">目標値</div>
+    <div class="target-row">
+      <span class="target-name">体重</span>
+      <span class="target-now" id="tnow-weight">—</span>
+      <span class="target-val">→ 80–82 kg</span>
+    </div>
+    <div class="target-row">
+      <span class="target-name">体脂肪率</span>
+      <span class="target-now" id="tnow-fat">—</span>
+      <span class="target-val">→ 20–22 %</span>
+    </div>
+    <div class="target-row">
+      <span class="target-name">内臓脂肪</span>
+      <span class="target-now" id="tnow-visceral">—</span>
+      <span class="target-val">→ 9 以下</span>
+    </div>
+    <div class="target-row">
+      <span class="target-name">筋肉量</span>
+      <span class="target-now" id="tnow-muscle">—</span>
+      <span class="target-val">→ 37 % 以上</span>
+    </div>
+    <div class="target-row">
+      <span class="target-name">BMI</span>
+      <span class="target-now" id="tnow-bmi">—</span>
+      <span class="target-val">→ 25 以下</span>
+    </div>
+  </div>
+</div>
+
+<!-- 履歴パネル -->
+<div class="panel" id="panel-history">
+  <div class="form-block" style="padding:0 16px">
+    <div id="history-list" style="padding:4px 0">
+      <div class="no-data" style="padding:30px 0">まだデータがありません</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">保存しました</div>
+
+<script>
+let records = [];
+try { records = JSON.parse(localStorage.getItem('body_tracker_v1') || '[]'); } catch(e) {}
+
+let chartInstance = null;
+let currentMetric = 'weight';
+
+const METRICS = {
+  weight:   { label: '体重',   unit: 'kg', color: '#f0f0f0' },
+  fat:      { label: '体脂肪率', unit: '%',  color: '#a07030' },
+  visceral: { label: '内臓脂肪', unit: 'Lv', color: '#884444' },
+  muscle:   { label: '筋肉量',  unit: '%',  color: '#4488aa' },
+  bmi:      { label: 'BMI',    unit: '',   color: '#887788' },
+};
+
+const TARGETS = {
+  weight: 81, fat: 21, visceral: 9, muscle: 37, bmi: 24
+};
+
+function save() {
+  localStorage.setItem('body_tracker_v1', JSON.stringify(records));
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const names = ['record','graph','history'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  if (name === 'graph') renderChart(currentMetric);
+  if (name === 'history') renderHistory();
+  if (name === 'graph') updateTargetNow();
+}
+
+function saveRecord() {
+  const date = document.getElementById('input-date').value;
+  if (!date) { showToast('日付を入力してください'); return; }
+
+  const rec = {
+    date,
+    weight:   parseFloat(document.getElementById('i-weight').value) || null,
+    fat:      parseFloat(document.getElementById('i-fat').value) || null,
+    visceral: parseFloat(document.getElementById('i-visceral').value) || null,
+    muscle:   parseFloat(document.getElementById('i-muscle').value) || null,
+    bmi:      parseFloat(document.getElementById('i-bmi').value) || null,
+  };
+
+  const idx = records.findIndex(r => r.date === date);
+  if (idx >= 0) records[idx] = rec; else records.push(rec);
+  records.sort((a,b) => a.date.localeCompare(b.date));
+  save();
+
+  ['weight','fat','visceral','muscle','bmi'].forEach(k => {
+    document.getElementById('i-'+k).value = '';
+  });
+
+  showToast('保存しました');
+}
+
+function deleteRecord(date) {
+  records = records.filter(r => r.date !== date);
+  save();
+  renderHistory();
+}
+
+function renderHistory() {
+  const el = document.getElementById('history-list');
+  if (!records.length) {
+    el.innerHTML = '<div class="no-data" style="padding:30px 0">まだデータがありません</div>';
+    return;
+  }
+  el.innerHTML = [...records].reverse().map(r => {
+    const vals = [];
+    if (r.weight != null)   vals.push('<span class="hval"><strong>'+r.weight+'</strong> kg</span>');
+    if (r.fat != null)      vals.push('<span class="hval"><strong>'+r.fat+'</strong> %脂肪</span>');
+    if (r.visceral != null) vals.push('<span class="hval">内臓<strong>'+r.visceral+'</strong></span>');
+    if (r.muscle != null)   vals.push('<span class="hval">筋<strong>'+r.muscle+'</strong>%</span>');
+    if (r.bmi != null)      vals.push('<span class="hval">BMI<strong>'+r.bmi+'</strong></span>');
+    const d = r.date.slice(5).replace('-','/');
+    return '<div class="history-row">'
+      +'<span class="history-date">'+d+'</span>'
+      +'<div class="history-vals">'+vals.join('')+'</div>'
+      +'<button class="del-btn" onclick="deleteRecord(\''+r.date+'\')">×</button>'
+      +'</div>';
+  }).join('');
+}
+
+function selectMetric(m, el) {
+  document.querySelectorAll('.csel').forEach(e => e.classList.remove('active'));
+  el.classList.add('active');
+  currentMetric = m;
+  renderChart(m);
+}
+
+function renderChart(m) {
+  const data = records.filter(r => r[m] != null);
+  const noDataEl = document.getElementById('no-data');
+  const canvas = document.getElementById('main-chart');
+
+  if (!data.length) {
+    canvas.style.display = 'none';
+    noDataEl.style.display = 'block';
+    return;
+  }
+  canvas.style.display = 'block';
+  noDataEl.style.display = 'none';
+
+  const labels = data.map(r => r.date.slice(5).replace('-','/'));
+  const values = data.map(r => r[m]);
+  const cfg = METRICS[m];
+
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: cfg.label,
+        data: values,
+        borderColor: cfg.color,
+        backgroundColor: cfg.color+'22',
+        borderWidth: 2,
+        pointBackgroundColor: cfg.color,
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        fill: true,
+        tension: 0.3,
+      }, {
+        label: '目標',
+        data: labels.map(() => TARGETS[m]),
+        borderColor: '#333',
+        borderWidth: 1,
+        borderDash: [4,4],
+        pointRadius: 0,
+        fill: false,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1e1e1e',
+          titleColor: '#888',
+          bodyColor: '#f0f0f0',
+          borderColor: '#333',
+          borderWidth: 1,
+          callbacks: {
+            label: ctx => ctx.datasetIndex === 0
+              ? cfg.label+': '+ctx.parsed.y+' '+cfg.unit
+              : '目標: '+TARGETS[m]+' '+cfg.unit
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#aaa', font: { size: 10 } },
+          grid: { color: '#1a1a1a' },
+          border: { color: '#222' }
+        },
+        y: {
+          ticks: { color: '#aaa', font: { size: 10 } },
+          grid: { color: '#1a1a1a' },
+          border: { color: '#222' }
+        }
+      }
+    }
+  });
+}
+
+function updateTargetNow() {
+  const last = records[records.length-1];
+  if (!last) return;
+  const map = { weight:'weight', fat:'fat', visceral:'visceral', muscle:'muscle', bmi:'bmi' };
+  const units = { weight:'kg', fat:'%', visceral:'Lv', muscle:'%', bmi:'' };
+  Object.keys(map).forEach(k => {
+    const el = document.getElementById('tnow-'+k);
+    if (el && last[k] != null) el.textContent = '現在 '+last[k]+' '+units[k];
+  });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// init date
+document.getElementById('input-date').value = new Date().toISOString().slice(0,10);
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
